@@ -8,7 +8,6 @@ def get_files_info(working_directory, directory="."):
         if not valid_target_dir:
             return f'Error: Cannot list "{directory}" as it is outside the permitted working directory'
         is_dir = os.path.isdir(target_dir)
-        print(target_dir)
         if not is_dir:
             return f'Error: "{directory}" is not a directory'
         
