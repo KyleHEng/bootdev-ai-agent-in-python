@@ -4,7 +4,7 @@ from google import genai
 import argparse
 from google.genai import types
 from prompts import system_prompt
-from call_function import available_functions
+from call_function import available_functions, call_function
 def main():
     load_dotenv()
     api_key = os.environ.get("GEMINI_API_KEY")
@@ -42,10 +42,24 @@ def generate_content(client, messages, user_prompt, verbose):
         print(f"User prompt: {user_prompt}")
         print(f"Prompt tokens: {prompt_token_count}")
         print(f"Response tokens: {candidates_token_count}")
-        
+
+    function_call_results = []
     if response.function_calls:
         for function_call in response.function_calls:
-            print(f"Calling function: {function_call.name}({function_call.args})")
+            function_call_result = call_function(function_call=function_call, verbose=verbose)
+            parts = function_call_result.parts
+            if len(parts) == 0:
+                raise Exception
+            if parts[0].function_response is None:
+                raise Exception
+            if parts[0].function_response.response is None:
+                raise Exception
+            function_call_results.append(parts[0])
+
+            if verbose:
+                print(f"-> {parts[0].function_response.response}")
+            else:
+                print(f"Calling function: {function_call.name}({function_call.args})")
     else:
         print("Response:")
         print(response.text)
