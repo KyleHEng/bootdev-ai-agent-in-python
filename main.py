@@ -5,6 +5,7 @@ import argparse
 from google.genai import types
 from prompts import system_prompt
 from call_function import available_functions, call_function
+import sys
 def main():
     load_dotenv()
     api_key = os.environ.get("GEMINI_API_KEY")
@@ -20,7 +21,15 @@ def main():
     messages = [types.Content(role="user", parts=[types.Part(text=user_prompt)])]
     client = genai.Client(api_key=api_key)
 
-    generate_content(client, messages, user_prompt, verbose)
+    for _ in range(20):
+        text = generate_content(client, messages, user_prompt, verbose)
+        if text:
+                print("Response:")
+                print(text)
+                return
+    # only reached if all 20 iterations ran without a final response
+    print("Max iterations reached")
+    sys.exit(1)
 
 
 def generate_content(client, messages, user_prompt, verbose):
@@ -35,8 +44,13 @@ def generate_content(client, messages, user_prompt, verbose):
     if response.usage_metadata is None:
         raise RuntimeError("API request likely failed")
 
+    model_responses = response.candidates
     prompt_token_count = response.usage_metadata.prompt_token_count
     candidates_token_count = response.usage_metadata.candidates_token_count
+
+    if len(model_responses):
+        for model_response in model_responses:
+            messages.append(model_response)
 
     if verbose:
         print(f"User prompt: {user_prompt}")
@@ -47,22 +61,22 @@ def generate_content(client, messages, user_prompt, verbose):
     if response.function_calls:
         for function_call in response.function_calls:
             function_call_result = call_function(function_call=function_call, verbose=verbose)
-            parts = function_call_result.parts
-            if len(parts) == 0:
+            parts_blah = function_call_result.parts
+            if len(parts_blah) == 0:
                 raise Exception
-            if parts[0].function_response is None:
+            if parts_blah[0].function_response is None:
                 raise Exception
-            if parts[0].function_response.response is None:
+            if parts_blah[0].function_response.response is None:
                 raise Exception
-            function_call_results.append(parts[0])
+            function_call_results.append(parts_blah[0])
 
             if verbose:
-                print(f"-> {parts[0].function_response.response}")
+                print(f"-> {parts_blah[0].function_response.response}")
             else:
                 print(f"Calling function: {function_call.name}({function_call.args})")
+            messages.append(types.Content(role="user", parts=function_call_results))
     else:
-        print("Response:")
-        print(response.text)
+        return response.text
 
 
 
