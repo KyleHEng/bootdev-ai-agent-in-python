@@ -3,7 +3,8 @@ from dotenv import load_dotenv
 from google import genai
 import argparse
 from google.genai import types
-
+from prompts import system_prompt
+from call_function import available_functions
 def main():
     load_dotenv()
     api_key = os.environ.get("GEMINI_API_KEY")
@@ -25,7 +26,11 @@ def main():
 def generate_content(client, messages, user_prompt, verbose):
     response = client.models.generate_content(
         model="gemini-2.5-flash",
-        contents=messages)
+        contents=messages,
+        config=types.GenerateContentConfig(
+            tools=[available_functions], 
+            system_instruction=system_prompt,
+            temperature=0),)
     
     if response.usage_metadata is None:
         raise RuntimeError("API request likely failed")
@@ -37,8 +42,13 @@ def generate_content(client, messages, user_prompt, verbose):
         print(f"User prompt: {user_prompt}")
         print(f"Prompt tokens: {prompt_token_count}")
         print(f"Response tokens: {candidates_token_count}")
-    print("Response:")
-    print(response.text)
+        
+    if response.function_calls:
+        for function_call in response.function_calls:
+            print(f"Calling function: {function_call.name}({function_call.args})")
+    else:
+        print("Response:")
+        print(response.text)
 
 
 
